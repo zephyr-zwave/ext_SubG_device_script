@@ -1,0 +1,3 @@
+ext_SubG_device_script: libUtilv1\
+ libPhyComv1 \
+ ext_SubG_libPhyComv1
