@@ -21,7 +21,7 @@ microseconds; if the previous action is not over by then, it starts right after.
 | `RX` | duration rate:freq... | Receive all frames and beams, hopping over up to 8 channels |
 | `CCA` | rate freq threshold duration | Measure if the channel is busy |
 
-Rates are `R1`, `R2` and `R3`; frequencies are in Hz, powers in dBm, durations in microseconds, and
+Rates are `R1`, `R2`, `R3` and `LR1` (Long Range); frequencies are in Hz, powers in dBm, durations in microseconds, and
 bytes in hexadecimal. R1 is 20 kHz over the nominal frequency of its channel (G.9959 Table 7-4),
 and the frequency must include it. For example:
 

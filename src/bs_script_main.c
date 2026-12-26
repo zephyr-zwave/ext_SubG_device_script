@@ -66,14 +66,20 @@ static double next_number(void) {
   return strtod(next_word(), NULL);
 }
 
-/** @brief Data rate from a string like "R1". */
-static pSubG_zw_rate_t get_rate(const char *s) {
-  uint n = (s[0] == 'R') ? (uint)(s[1] - '1') : PSUBG_ZW_N_RATES;
+/** Names of the data rates. */
+static const char *const rate_names[PSUBG_ZW_N_RATES] = {"R1", "R2", "R3", "LR1"};
 
-  if (n >= PSUBG_ZW_N_RATES) {
-    bs_trace_error_line("Line %u of the script has the wrong rate %s\n", line_nbr, s);
+/** @brief Data rate from a string like "R1", which may go on after a colon. */
+static pSubG_zw_rate_t get_rate(const char *s) {
+  size_t len = strcspn(s, ":");
+
+  for (uint n = 0; n < PSUBG_ZW_N_RATES; n++) {
+    if (strlen(rate_names[n]) == len && strncmp(s, rate_names[n], len) == 0) {
+      return n;
+    }
   }
-  return n;
+  bs_trace_error_line("Line %u of the script has the wrong rate %s\n", line_nbr, s);
+  return PSUBG_ZW_N_RATES;
 }
 
 /** @brief Transmit. */
@@ -114,15 +120,20 @@ static void do_beam(void) {
   pSubG_zw_rate_t rate = get_rate(next_word());
   pSubG_freq_t freq = next_number();
   double power = next_number();
-  uint8_t beam[PSUBG_ZW_BEAM_SIZE] = {PSUBG_ZW_BEAM_TAG};
+  uint8_t beam[PSUBG_ZW_BEAM_SIZE_LR] = {PSUBG_ZW_BEAM_TAG};
+  uint16_t node, size = pSubG_zw_beam_size(rate);
   uint32_t duration;
   pSubG_tx_t tx;
 
-  beam[1] = next_number();
-  beam[2] = next_number();
+  node = next_number();
+  /* That of Long Range has 4 bits of transmit power, here 0, and 12 of node ID */
+  beam[size - 3] = node >> BITS;
+  beam[0] = PSUBG_ZW_BEAM_TAG;
+  beam[size - 2] = node;
+  beam[size - 1] = next_number();
   duration = next_number();
   pSubG_zw_fill_tx(&tx, now, rate, freq, power, pSubG_zw_beam_preamble_bytes[rate] * BITS,
-                   sizeof(beam));
+                   size);
   tx.packet_period = tx.packet_duration;
   tx.end_time = now + BS_MAX(duration / tx.packet_period, 1) * tx.packet_period;
   transmit(&tx, beam);
@@ -147,7 +158,7 @@ static void print_rx(const pSubG_rx_done_t *done, pSubG_zw_rate_t rate, const ui
 
   if (done->status != PSUBG_RXSTATUS_OK) {
     what = "ERROR";
-  } else if (pSubG_zw_is_beam(packet, size)) {
+  } else if (pSubG_zw_is_beam(rate, packet, size)) {
     what = "BEAM";
   } else {
     size = pSubG_zw_check_fcs(rate, packet, size);
@@ -156,7 +167,7 @@ static void print_rx(const pSubG_rx_done_t *done, pSubG_zw_rate_t rate, const ui
   for (int i = 0; i < size; i++) {
     sprintf(&bytes[2 * i], "%02x", packet[i]);
   }
-  bs_trace_raw_time(0, "RX %s R%u ch%u %.1f dBm %s\n", what, rate + 1, done->channel,
+  bs_trace_raw_time(0, "RX %s %s ch%u %.1f dBm %s\n", what, rate_names[rate], done->channel,
                     pSubG_RSSI_value_to_dBm(done->rssi), bytes);
 }
 
@@ -173,7 +184,7 @@ static void do_rx(void) {
     uint c = rx.n_channels++;
 
     rates[c] = get_rate(word);
-    pSubG_zw_fill_rx_channel(&channels[c], rates[c], strtod(word + strlen("R1:"), NULL));
+    pSubG_zw_fill_rx_channel(&channels[c], rates[c], strtod(word + strcspn(word, ":") + 1, NULL));
   }
   while (now < end) {
     pSubG_rx_done_t done;
