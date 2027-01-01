@@ -1,7 +1,7 @@
 # ext_SubG_device_script
 
 A Z-Wave (ITU-T G.9959) test device for
-[ext_SubG_phy_v1](https://github.com/Yagoor/ext_SubG_phy_v1) without any software in it: it does
+[ext_SubG_phy_v1](https://github.com/zephyr-zwave/ext_SubG_phy_v1) without any software in it: it does
 what a script says, and prints what it gets. It can transmit frames, wake-up beams and
 interference, receive hopping over several channels, and measure if a channel is busy.
 
